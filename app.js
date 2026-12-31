@@ -4,7 +4,7 @@ const KEY = 'podium.v1';
 const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 
-let db = { decks: [], cur: null, code: null, client: hex(8), size: 26, timer: { from: 0, acc: 0 } };
+let db = { decks: [], cur: null, code: null, client: hex(8), size: 26, timer: { from: 0, acc: 0 }, pick: {} };
 try { db = Object.assign(db, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch { toast('手機空間不足，沒有存進去'); return false; } }
 
@@ -55,7 +55,7 @@ function draw() {
     const p = pages[page] || { title: '', text: '' }, nx = pages[page + 1];
     $('empty').hidden = !!d; $('title').hidden = $('text').hidden = !d;
     $('title').textContent = p.title;
-    $('text').textContent = p.text || '這一頁沒有講稿'; $('text').className = p.text ? '' : 'none';
+    $('text').textContent = p.text || (d && d.src ? '這一頁沒有寫備忘稿' : '這一頁沒有講稿'); $('text').className = p.text ? '' : 'none';
     $('upnext').textContent = !d ? '' : page >= t ? '這是最後一頁' : '下一頁：' + (nx && (nx.title || nx.text.split('\n')[0].slice(0, 30)) || '沒有講稿');
     $('scroll').scrollTop = 0;
   }
@@ -98,6 +98,7 @@ function connect() {
   let list = BROKERS; try { list = JSON.parse(localStorage.getItem('podium.brokers')) || BROKERS; } catch {}
   if (db.code) link = new PcLink(db.code, db.client, list, fresh => {
     if (fresh && link && link.state.run) page = link.state.i || page;
+    if (fresh) autoSync();
     draw();
   }, gotNote);
   draw();
@@ -108,35 +109,61 @@ function pairWith(raw) {
   db.code = c; save(); connect(); toast('已配對，正在找電腦'); return true;
 }
 
-/* ---------- 從電腦抓備忘稿 ---------- */
-function startPull() {
+/* ---------- 簡報備忘稿：自動偵測與載入 ---------- */
+// 剛連上、換了簡報、頁數變了、開始放映，這四種時候會自動對一次。
+// 在手機上改過的稿（edited），或你替這份簡報另外選的稿（pick），都不會被蓋掉。
+let synced = { key: '', run: false };
+function autoSync() {
+  const s = st(); if (!s || !s.file || pull) return;
+  const key = [s.s, s.name, s.total].join('|');
+  const due = key !== synced.key || (s.run && !synced.run), sameFile = key === synced.key;
+  synced = { key, run: s.run }; if (!due) return;
+  const own = db.decks.find(d => d.id === db.pick[s.name]) || db.decks.find(d => d.src === s.name && d.edited);
+  if (own && (!own.src || own.edited)) { if (!sameFile && db.cur !== own.id) { db.cur = own.id; save(); loadDeck(); } return; }
+  startPull(true);
+}
+function pullSay(t, end) { $('pullMsg').textContent = t; if (end && !$('lib').open) toast(t); }
+function startPull(auto) {
   const s = st();
-  if (!s || !s.file) { $('pullMsg').textContent = !db.code ? '要先配對電腦。' : '電腦上要先打開簡報神器程式和簡報。'; return; }
-  clearInterval(pull && pull.timer);
-  pull = { r: hex(4), name: s.name.replace(/\.[^.]+$/, ''), got: {}, total: s.total, tries: 0, last: Date.now() };
+  if (!s || !s.file) { $('pullMsg').textContent = !db.code ? '要先配對電腦。' : '電腦上要先打開簡報神器和簡報。'; return; }
+  if (pull) clearInterval(pull.timer);
+  pull = { r: hex(4), src: s.name, name: s.name.replace(/\.[^.]+$/, ''), auto: auto === true, got: {}, total: s.total, tries: 0, last: Date.now() };
   pull.timer = setInterval(() => {
     if (Date.now() - pull.last < 4000) return;
-    if (++pull.tries > 4) { clearInterval(pull.timer); $('pullMsg').textContent = '沒有抓完，請確認網路後再試一次。'; pull = null; return; }
+    if (++pull.tries > 4) { clearInterval(pull.timer); pull = null; pullSay('備忘稿沒有抓完，請到講稿裡重新抓一次', true); return; }
     const miss = []; for (let i = 1; i <= pull.total; i++) if (!pull.got[i]) miss.push(i);
     pull.last = Date.now(); link && link.cmd('notes', { r: pull.r, only: miss });
   }, 500);
-  $('pullMsg').textContent = '讀取中…';
-  send('notes', { r: pull.r });
+  pullSay('讀取中…');
+  link.cmd('notes', { r: pull.r });
 }
 function gotNote(m) {
   if (!pull || m.r !== pull.r || !m.i) return;
   pull.total = m.total; pull.got[m.i] = m; pull.last = Date.now(); pull.tries = 0;
   const n = Object.keys(pull.got).length;
-  $('pullMsg').textContent = `讀取中 ${n} / ${pull.total}`;
+  pullSay(`讀取中 ${n} / ${pull.total}`);
   if (n < pull.total) return;
   clearInterval(pull.timer);
+  const job = pull; pull = null;
   let body = '', has = 0;
-  for (let i = 1; i <= pull.total; i++) { const g = pull.got[i]; if (g.text) has++; body += `# ${i} ${g.title}`.trim() + '\n' + (g.text ? g.text + '\n' : '') + '\n'; }
-  let name = pull.name, k = 2; while (db.decks.some(d => d.name === name)) name = `${pull.name}（${k++}）`; // 不蓋掉手機上改過的稿
-  const d = { id: hex(6), at: Date.now(), name, min: (deck() || {}).min || 15, body: body.trim() };
-  db.decks.unshift(d); db.cur = d.id; pull = null;
-  if (save()) $('pullMsg').textContent = has ? `存好了：${name}，${has} 頁有備忘稿。` : `存好了：${name}。這份簡報的備忘稿是空的，只有標題。`;
-  loadDeck(); drawDecks(); draw();
+  for (let i = 1; i <= job.total; i++) { const g = job.got[i]; if (g.text) has++; body += `# ${i} ${g.title}`.trim() + '\n' + (g.text ? g.text + '\n' : '') + '\n'; }
+  body = body.trim();
+  const cur = deck();
+  if (job.auto && !has && cur && !cur.src) return pullSay('這份簡報沒有寫備忘稿，先用目前的講稿', true);
+  let d = db.decks.find(x => x.src === job.src && !x.edited);
+  const isNew = !d, changed = isNew || d.body !== body;
+  if (isNew) {
+    let name = job.name, k = 2; while (db.decks.some(x => x.name === name)) name = `${job.name}（${k++}）`;
+    d = { id: hex(6), name, min: cur ? cur.min : 15, src: job.src }; db.decks.unshift(d);
+  }
+  if (changed) { d.body = body; d.at = Date.now(); }
+  const moved = db.cur !== d.id;
+  db.cur = d.id; if (!job.auto) db.pick[job.src] = d.id;
+  if (!save()) return;
+  if (changed || moved) loadDeck();
+  if ($('lib').open) drawDecks();
+  pullSay(!has ? '這份簡報沒有寫備忘稿，只載入了標題' : isNew ? `已載入講稿，${has} 頁有內容` : changed ? '講稿已更新成簡報最新的備忘稿' : '講稿已經是最新的', isNew || changed || !job.auto);
+  draw();
 }
 
 /* ---------- 講稿庫 ---------- */
@@ -145,11 +172,12 @@ function drawDecks() {
     const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('small'), e = document.createElement('button');
     if (d.id === db.cur) li.className = 'cur';
     b.className = 'pick'; n.textContent = d.name; s.textContent = `${Object.keys(parse(d.body)).length} 頁，${d.min} 分鐘`; b.append(n, s);
-    b.onclick = () => { db.cur = d.id; if (!st() || !st().run) page = 1; save(); loadDeck(); $('lib').close(); draw(); };
+    b.onclick = () => { db.cur = d.id; choose(d); if (!st() || !st().run) page = 1; save(); loadDeck(); $('lib').close(); draw(); };
     e.textContent = '編輯'; e.onclick = () => openEdit(d);
     li.append(b, e); return li;
   }));
 }
+const choose = d => { const s = st(); if (s && s.file) db.pick[s.name] = d.id; }; // 記住這份簡報要配哪份稿
 function openEdit(d) {
   editing = d; $('eName').value = d ? d.name : ''; $('eMin').value = d ? d.min : 15; $('eBody').value = d ? d.body : '';
   $('eDel').hidden = !d; $('edit').showModal();
@@ -157,7 +185,7 @@ function openEdit(d) {
 $('editForm').onsubmit = ev => {
   ev.preventDefault();
   const v = { name: $('eName').value.trim() || '未命名講稿', min: Math.min(180, Math.max(1, Math.round(+$('eMin').value) || 15)), body: $('eBody').value, at: Date.now() };
-  if (editing) Object.assign(editing, v); else { const d = { id: hex(6), ...v }; db.decks.unshift(d); db.cur = d.id; if (!st()) page = 1; }
+  if (editing) { if (editing.body !== v.body) v.edited = true; Object.assign(editing, v); } else { const d = { id: hex(6), ...v }; db.decks.unshift(d); db.cur = d.id; choose(d); if (!st()) page = 1; }
   if (save()) $('edit').close();
   loadDeck(); drawDecks(); draw();
 };
@@ -207,7 +235,7 @@ const size = n => { db.size = Math.min(48, Math.max(18, db.size + n)); document.
 $('bigger').onclick = () => size(2); $('smaller').onclick = () => size(-2);
 $('openLib').onclick = () => { $('pullMsg').textContent = ''; drawDecks(); $('lib').showModal(); };
 $('newDeck').onclick = $('emptyNew').onclick = () => openEdit(null);
-$('pull').onclick = startPull; $('emptyPull').onclick = () => { $('openLib').onclick(); startPull(); };
+$('pull').onclick = () => startPull(); $('emptyPull').onclick = () => { $('openLib').onclick(); startPull(); };
 $('jump').onclick = $('openPages').onclick = () => {
   const t = total();
   $('pageList').replaceChildren(...Array.from({ length: t }, (_, k) => {
@@ -230,5 +258,9 @@ addEventListener('hashchange', fromHash);
 
 size(0); loadDeck(); if (!fromHash()) connect();
 setInterval(drawTime, 500);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const had = navigator.serviceWorker.controller; // 有新版就自動換上；放映中或編輯中不打斷
+  navigator.serviceWorker.addEventListener('controllerchange', () => { const s = st(); if (had && !(s && s.run) && !document.querySelector('dialog[open]')) location.reload(); });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

@@ -31,7 +31,7 @@ header button{border:0;padding:0;min-height:44px;color:var(--dust);font-size:15p
 #text{font-size:var(--size);line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
 #text.none{color:var(--dust);font-size:18px}
 #upnext{margin:28px 0 0;padding-top:12px;border-top:1px solid var(--raise);color:var(--dust)}#upnext:empty{display:none}
-#empty{display:grid;gap:12px;padding-top:12vh}#empty p{font-size:22px;margin:0 0 8px}
+#empty{display:grid;gap:12px;padding-top:12vh}#empty p{font-size:22px;margin:0}#empty .note{font-size:16px;margin:0 0 8px}
 footer{display:grid;gap:10px;padding-top:10px}
 .tools{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:8px}
 .tools button{padding:0 4px;white-space:nowrap}
