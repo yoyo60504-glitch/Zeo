@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -15,8 +16,13 @@ namespace Podium
 
     public class SlideNote { public int Index; public string Title = "", Text = ""; }
 
+    // 投影片上的一段文字；位置以投影片座標（pt）表示
+    public class TextSpot { public string Text = ""; public bool Title; public float X, Y, W, H; }
+
     public interface ISlides
     {
+        List<TextSpot> ReadSpots(int index);
+        Rectangle Locate(TextSpot s);
         ShowState Read();
         void Do(string action, int page);
         int NoteCount();
@@ -138,6 +144,78 @@ namespace Podium
             });
         }
 
+        public List<TextSpot> ReadSpots(int index)
+        {
+            return Retry<List<TextSpot>>(delegate
+            {
+                List<TextSpot> o = new List<TextSpot>();
+                dynamic slide = Pres(App()).Slides[index];
+                int title = -1;
+                try { if ((int)slide.Shapes.HasTitle != 0) title = (int)slide.Shapes.Title.Id; } catch (Exception) { }
+                int n = (int)slide.Shapes.Count;
+                for (int i = 1; i <= n; i++) Collect(slide.Shapes[i], title, o, 0);
+                return o;
+            });
+        }
+
+        static void Collect(dynamic shape, int title, List<TextSpot> o, int depth)
+        {
+            try
+            {
+                if ((int)shape.Visible == 0) return;
+                int type = (int)shape.Type;
+                if ((type == 6 || type == 24) && depth < 3)      // 群組、SmartArt
+                {
+                    int g = (int)shape.GroupItems.Count;
+                    for (int i = 1; i <= g; i++) Collect(shape.GroupItems[i], title, o, depth + 1);
+                    return;
+                }
+                if ((int)shape.HasTable != 0)
+                {
+                    int rows = (int)shape.Table.Rows.Count, cols = (int)shape.Table.Columns.Count;
+                    for (int r = 1; r <= rows; r++) for (int c = 1; c <= cols; c++) Paragraphs(shape.Table.Cell(r, c).Shape, false, o);
+                    return;
+                }
+                if ((int)shape.HasTextFrame != 0) Paragraphs(shape, (int)shape.Id == title, o);
+            }
+            catch (COMException e) { if (e.ErrorCode == unchecked((int)0x80010001)) throw; } // 個別物件讀不到就略過
+            catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+        }
+
+        static void Paragraphs(dynamic shape, bool title, List<TextSpot> o)
+        {
+            if ((int)shape.TextFrame.HasText == 0) return;
+            dynamic range = shape.TextFrame.TextRange;
+            int n = (int)range.Paragraphs(-1, -1).Count;
+            for (int i = 1; i <= n && o.Count < 200; i++)
+            {
+                dynamic p = range.Paragraphs(i, 1);
+                TextSpot t = new TextSpot();
+                t.Text = Clean((string)p.Text); if (t.Text.Length == 0) continue;
+                t.Title = title;
+                t.X = (float)p.BoundLeft; t.Y = (float)p.BoundTop; t.W = (float)p.BoundWidth; t.H = (float)p.BoundHeight;
+                o.Add(t);
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+        [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
+
+        public Rectangle Locate(TextSpot s)
+        {
+            return Retry<Rectangle>(delegate
+            {
+                dynamic win = App().SlideShowWindows[1];
+                IntPtr h = new IntPtr(Convert.ToInt64(win.HWND));
+                RECT r; POINT p = new POINT();
+                if (!GetClientRect(h, out r) || !ClientToScreen(h, ref p)) return Rectangle.Empty;
+                return Marker.Map(new Rectangle(p.X, p.Y, r.R, r.B),
+                    (float)win.Presentation.PageSetup.SlideWidth, (float)win.Presentation.PageSetup.SlideHeight, s);
+            });
+        }
+
         static string Clean(string s)
         {
             return (s ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Replace('\v', '\n').Trim();
@@ -166,6 +244,14 @@ namespace Podium
             else if (a == "next") { if (s.Index < s.Total) s.Index++; else s.Done = true; }
             else if (a == "prev") { if (s.Done) s.Done = false; else if (s.Index > 1) s.Index--; }
         }
+        public List<TextSpot> ReadSpots(int i)
+        {
+            List<TextSpot> o = new List<TextSpot>();
+            string[] t = { T[i - 1], "這是第 " + i + " 頁的重點", "確認備忘稿能不能傳到手機" };
+            for (int k = 0; k < 3; k++) { TextSpot p = new TextSpot(); p.Text = t[k]; p.Title = k == 0; p.X = 80; p.Y = 60 + k * 120; p.W = 500; p.H = 50; o.Add(p); }
+            return o;
+        }
+        public Rectangle Locate(TextSpot p) { return Marker.Map(System.Windows.Forms.Screen.PrimaryScreen.Bounds, 960, 540, p); }
         public int NoteCount() { return s.Total; }
         public SlideNote ReadNote(int i)
         {

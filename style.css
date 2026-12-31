@@ -26,14 +26,20 @@ header button{border:0;padding:0;min-height:44px;color:var(--dust);font-size:15p
 .line{position:relative;height:4px;background:var(--raise);border-radius:2px;margin:12px 0 4px;flex:none}
 #done{height:100%;width:0;background:var(--chalk);border-radius:2px;transition:width .25s}
 #tick{position:absolute;top:-6px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--yellow)}
-#scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px 0 28px}
+#scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px 6px 28px;margin:0 -6px}
 #title{font-size:18px;color:var(--yellow);margin:0 0 10px;font-weight:600;line-height:1.4}
 #text{font-size:var(--size);line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+#text span{border-radius:4px;transition:color .2s}
+#text .said{color:#8fa69a}
+#text .now{background:var(--yellow);color:var(--board);box-shadow:0 0 0 3px var(--yellow);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+#voice.on{background:var(--yellow);color:var(--board);border-color:var(--yellow);font-weight:700}
+.opt{display:flex;align-items:center;gap:10px;border-top:1px solid var(--raise);padding-top:14px;margin-top:20px}.opt span{flex:1}.opt button{min-width:64px}
+.btn{display:block;text-align:center;text-decoration:none;border-radius:10px;padding:12px 16px}
 #text.none{color:var(--dust);font-size:18px}
 #upnext{margin:28px 0 0;padding-top:12px;border-top:1px solid var(--raise);color:var(--dust)}#upnext:empty{display:none}
 #empty{display:grid;gap:12px;padding-top:12vh}#empty p{font-size:22px;margin:0}#empty .note{font-size:16px;margin:0 0 8px}
 footer{display:grid;gap:10px;padding-top:10px}
-.tools{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:8px}
+.tools{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px}
 .tools button{padding:0 4px;white-space:nowrap}
 .steps{display:grid;grid-template-columns:1fr 2fr;gap:10px}
 .steps button{min-height:84px;padding:0 4px;white-space:nowrap;font-size:20px;border-radius:14px}

@@ -55,7 +55,7 @@ function draw() {
     const p = pages[page] || { title: '', text: '' }, nx = pages[page + 1];
     $('empty').hidden = !!d; $('title').hidden = $('text').hidden = !d;
     $('title').textContent = p.title;
-    $('text').textContent = p.text || (d && d.src ? '這一頁沒有寫備忘稿' : '這一頁沒有講稿'); $('text').className = p.text ? '' : 'none';
+    drawText(p.text || '', d && d.src ? '這一頁沒有寫備忘稿' : '這一頁沒有講稿'); $('text').className = p.text ? '' : 'none';
     $('upnext').textContent = !d ? '' : page >= t ? '這是最後一頁' : '下一頁：' + (nx && (nx.title || nx.text.split('\n')[0].slice(0, 30)) || '沒有講稿');
     $('scroll').scrollTop = 0;
   }
@@ -78,6 +78,51 @@ function drawTime() {
 }
 let toastT; function toast(t) { $('toast').textContent = t; $('toast').className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => $('toast').className = '', 2400); }
 const buzz = () => navigator.vibrate && navigator.vibrate(12);
+
+/* ---------- 標記講到哪一句 ---------- */
+let sents = [], script = '', spot = -1, pos = 0, heard = '', markT = 0, markLast = '', oldPc = false;
+function drawText(text, none) {
+  sents = sentences(text); script = norm(text); spot = -1; pos = 0; heard = ''; markLast = ''; ear.newPage();
+  $('text').replaceChildren(...(text ? sents.map((s, i) => {
+    const e = document.createElement('span'); e.textContent = text.slice(s.from, s.to); s.el = e;
+    e.onclick = () => { pos = s.a; setSpot(i); sendMark(); }; return e;
+  }) : [none]));
+}
+function setSpot(i) {
+  if (i === spot) return; spot = i;
+  sents.forEach((s, k) => s.el.className = k < i ? 'said' : k === i ? 'now' : '');
+  const box = $('scroll').getBoundingClientRect(), r = sents[i].el.getBoundingClientRect();
+  if (r.top < box.top + 8 || r.bottom > box.top + box.height * 0.6) $('scroll').scrollBy({ top: r.top - box.top - box.height * 0.2, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+}
+function sendMark() { // 送給電腦，由電腦找出投影片上對應的那一段
+  const s = st(); if (!s || !s.run || s.i !== page) return;
+  if (!(s.v >= 2)) { if (!oldPc) toast('電腦程式要換新版，布幕才會出現標記'); oldPc = true; return; }
+  const q = spot >= 0 ? sents[spot].el.textContent.trim().slice(0, 160) : '', key = q + '|' + heard;
+  if (key === markLast) return; markLast = key;
+  link.cmd('mark', { p: page, q, h: heard });
+}
+const ear = new Listener(t => {
+  heard = t; const at = locate(script, t, pos);
+  if (at > 0) { pos = at; const i = sents.findIndex(s => at <= s.b); if (i >= 0) setSpot(i); }
+  if (!markT) markT = setTimeout(() => { markT = 0; sendMark(); }, 500);
+}, why => {
+  drawVoice(); if (why === 'silent') { ear.stop(); drawVoice(); }
+  const home = navigator.standalone === true;
+  $('voiceMsg').textContent = why === 'unsupported' ? '這個瀏覽器不支援語音辨識。iPhone 請用 Safari，Android 請用 Chrome。'
+    : home ? 'iPhone 從主畫面開啟時，語音辨識有時不能用。請改用 Safari 開啟，配對會一起帶過去，講稿會自動載入。'
+    : why === 'silent' ? '麥克風開了，但一直沒有聽到內容。請靠近手機說話，並確認手機有網路、iPhone 已開啟「設定 > 一般 > 鍵盤 > 啟用聽寫」。'
+    : '沒辦法使用麥克風。請允許這個網站使用麥克風和語音辨識，iPhone 還要開啟「設定 > 一般 > 鍵盤 > 啟用聽寫」。';
+  $('toSafari').hidden = !home; $('toSafari').href = 'x-safari-' + location.origin + location.pathname + (db.code ? '#k=' + db.code : '');
+  if (!$('voiceHelp').open) $('voiceHelp').showModal();
+});
+function drawVoice() { $('voice').classList.toggle('on', ear.on); $('voice').setAttribute('aria-pressed', ear.on); $('voice').textContent = ear.on ? '正在聽' : '語音標記'; }
+$('voice').onclick = () => {
+  buzz(); awake();
+  if (ear.on) { ear.stop(); if (st() && st().run && st().v >= 2) link.cmd('mark', { off: 1 }); markLast = ''; return drawVoice(); }
+  if (!Listener.supported) return ear.onFail('unsupported');
+  if (!db.voiceOk) { if (!confirm('開啟後，手機會用系統的語音辨識聽你說話，聲音可能會傳到 Apple 或 Google 處理。簡報神器不會錄音，也不會存下聲音。要開啟嗎？')) return; db.voiceOk = 1; save(); }
+  ear.start(); drawVoice();
+};
 
 /* ---------- 遙控 ---------- */
 async function send(a, extra) { if (!await link.cmd(a, extra)) toast('沒送出去，網路斷了'); }

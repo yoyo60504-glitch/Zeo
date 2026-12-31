@@ -41,8 +41,7 @@
     <div class="tools">
       <button id="black">黑畫面</button>
       <button id="jump">跳頁</button>
-      <button id="smaller" aria-label="字小一點">字小</button>
-      <button id="bigger" aria-label="字大一點">字大</button>
+      <button id="voice" aria-pressed="false">語音標記</button>
     </div>
     <div class="steps"><button id="prev">上一步</button><button id="next" class="solid">下一步</button></div>
   </footer>
@@ -52,6 +51,7 @@
   <ul id="decks"></ul>
   <div class="row"><button id="newDeck" class="solid">新增講稿</button><button id="pull">重新抓備忘稿</button></div>
   <p id="pullMsg" class="note" role="status"></p>
+  <div class="opt"><span>講稿字體大小</span><button id="smaller" aria-label="字小一點">小</button><button id="bigger" aria-label="字大一點">大</button></div>
 </dialog>
 
 <dialog id="edit"><form method="dialog" id="editForm">
@@ -71,8 +71,14 @@
   <label>或輸入電腦上的 16 碼<input id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX XXXX XXXX XXXX"></label>
   <div class="row"><button id="codeOk">用這組配對</button></div>
 </dialog>
+<dialog id="voiceHelp"><div class="bar"><h2>語音標記</h2><button data-close>關閉</button></div>
+  <p id="voiceMsg"></p>
+  <p><a id="toSafari" class="btn solid" hidden>改用 Safari 開啟</a></p>
+  <p class="note">還是不行的話，可以直接點講稿裡的句子，手機和布幕一樣會標記。</p>
+</dialog>
 <div id="toast" role="status"></div>
 <script src="link.js"></script>
+<script src="voice.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

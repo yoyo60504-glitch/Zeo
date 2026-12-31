@@ -74,6 +74,9 @@ namespace Podium
         readonly List<Mqtt> links = new List<Mqtt>();
         readonly System.Windows.Forms.Timer poll = new System.Windows.Forms.Timer();
 
+        readonly Marker marker = new Marker();
+        List<TextSpot> spots; int spotPage;
+
         Secure sec;
         ShowState state = new ShowState();
         string lastKey = "";
@@ -190,6 +193,9 @@ namespace Podium
         {
             try { state = slides.Read(); }
             catch (Exception) { }                        // PowerPoint 正忙或剛好在關閉：保留上一次的狀態，下次再讀
+            if (marker.Spot != null && (!state.Running || state.Black || state.Done || state.Index != marker.Page
+                || (DateTime.UtcNow - phoneSeen).TotalSeconds > 25)) marker.Clear();
+            if (!state.Running) spots = null;
             string k = state.Key();
             if (k != lastKey || (DateTime.UtcNow - lastSent).TotalSeconds > 5) { lastKey = k; SendState(null); }
             for (int i = 0; i < 4 && outbox.Count > 0; i++) SendNote(outbox.Dequeue());
@@ -224,7 +230,7 @@ namespace Podium
         {
             lastSent = DateTime.UtcNow;
             Dictionary<string, object> o = new Dictionary<string, object>();
-            o["t"] = "st"; o["app"] = state.App; o["file"] = state.HasFile; o["run"] = state.Running;
+            o["t"] = "st"; o["v"] = 2; o["app"] = state.App; o["file"] = state.HasFile; o["run"] = state.Running;
             o["i"] = state.Index; o["total"] = state.Total; o["black"] = state.Black; o["done"] = state.Done; o["name"] = state.Name;
             if (echo != null) o["h"] = echo;
             Send(o);
@@ -247,6 +253,7 @@ namespace Podium
             try
             {
                 if (a == "notes") QueueNotes(o);
+                else if (a == "mark") { Mark(o, page); return; }
                 else slides.Do(a, page);
             }
             catch (Exception) { }                        // 單一指令失敗不該讓程式在報告中途跳掉
@@ -254,6 +261,16 @@ namespace Podium
         }
 
         static string Get(Dictionary<string, object> o, string k) { object v; return o.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+
+        void Mark(Dictionary<string, object> o, int page)
+        {
+            if (Get(o, "off") == "1") { marker.Clear(); return; }
+            if (!state.Running || state.Black || state.Done || page != state.Index) return;
+            if (spots == null || spotPage != page) { spots = slides.ReadSpots(page); spotPage = page; }
+            TextSpot now = marker.Page == page ? marker.Spot : null;
+            TextSpot hit = Marker.Match(spots, Get(o, "q"), Get(o, "h"), now);
+            if (hit != null && hit != now) marker.Put(page, hit, slides.Locate(hit));
+        }
 
         void QueueNotes(Dictionary<string, object> o)
         {
