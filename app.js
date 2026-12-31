@@ -4,7 +4,7 @@ const KEY = 'podium.v1';
 const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 
-let db = { decks: [], cur: null, code: null, client: hex(8), size: 26, timer: { from: 0, acc: 0 }, pick: {} };
+let db = { decks: [], cur: null, code: null, client: hex(8), size: 26, timer: { from: 0, acc: 0 }, pick: {}, mark: 'both' };
 try { db = Object.assign(db, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch { toast('手機空間不足，沒有存進去'); return false; } }
 
@@ -96,10 +96,11 @@ function setSpot(i) {
 }
 function sendMark() { // 送給電腦，由電腦找出投影片上對應的那一段
   const s = st(); if (!s || !s.run || s.i !== page) return;
-  if (!(s.v >= 2)) { if (!oldPc) toast('電腦程式要換新版，布幕才會出現標記'); oldPc = true; return; }
-  const q = spot >= 0 ? sents[spot].el.textContent.trim().slice(0, 160) : '', key = q + '|' + heard;
+  if (!(s.v >= 3) && !oldPc) { toast('電腦程式要換新版，布幕才會出現箭頭'); oldPc = true; }
+  if (!(s.v >= 2)) return;
+  const q = spot >= 0 ? sents[spot].el.textContent.trim().slice(0, 160) : '', key = q + '|' + heard + '|' + db.mark;
   if (key === markLast) return; markLast = key;
-  link.cmd('mark', { p: page, q, h: heard });
+  link.cmd('mark', { p: page, q, h: heard, m: db.mark });
 }
 const ear = new Listener(t => {
   heard = t; const at = locate(script, t, pos);
@@ -277,6 +278,7 @@ $('black').onclick = () => { buzz(); send('black'); };
 $('timer').onclick = () => { buzz(); awake(); const t = db.timer; if (t.from) { t.acc += Date.now() - t.from; t.from = 0; } else { t.from = Date.now(); } save(); drawTime(); };
 $('reset').onclick = () => { db.timer = { from: 0, acc: 0 }; warned = 0; save(); drawTime(); };
 const size = n => { db.size = Math.min(48, Math.max(18, db.size + n)); document.documentElement.style.setProperty('--size', db.size + 'px'); save(); };
+$('markStyle').value = db.mark; $('markStyle').onchange = e => { db.mark = e.target.value; save(); if (spot >= 0) sendMark(); };
 $('bigger').onclick = () => size(2); $('smaller').onclick = () => size(-2);
 $('openLib').onclick = () => { $('pullMsg').textContent = ''; drawDecks(); $('lib').showModal(); };
 $('newDeck').onclick = $('emptyNew').onclick = () => openEdit(null);

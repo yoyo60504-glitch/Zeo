@@ -230,7 +230,7 @@ namespace Podium
         {
             lastSent = DateTime.UtcNow;
             Dictionary<string, object> o = new Dictionary<string, object>();
-            o["t"] = "st"; o["v"] = 2; o["app"] = state.App; o["file"] = state.HasFile; o["run"] = state.Running;
+            o["t"] = "st"; o["v"] = 3; o["app"] = state.App; o["file"] = state.HasFile; o["run"] = state.Running;
             o["i"] = state.Index; o["total"] = state.Total; o["black"] = state.Black; o["done"] = state.Done; o["name"] = state.Name;
             if (echo != null) o["h"] = echo;
             Send(o);
@@ -267,6 +267,7 @@ namespace Podium
             if (Get(o, "off") == "1") { marker.Clear(); return; }
             if (!state.Running || state.Black || state.Done || page != state.Index) return;
             if (spots == null || spotPage != page) { spots = slides.ReadSpots(page); spotPage = page; }
+            marker.SetStyle(Get(o, "m"));
             TextSpot now = marker.Page == page ? marker.Spot : null;
             TextSpot hit = Marker.Match(spots, Get(o, "q"), Get(o, "h"), now);
             if (hit != null && hit != now) marker.Put(page, hit, slides.Locate(hit));

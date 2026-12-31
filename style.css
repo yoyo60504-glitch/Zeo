@@ -33,7 +33,8 @@ header button{border:0;padding:0;min-height:44px;color:var(--dust);font-size:15p
 #text .said{color:#8fa69a}
 #text .now{background:var(--yellow);color:var(--board);box-shadow:0 0 0 3px var(--yellow);-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #voice.on{background:var(--yellow);color:var(--board);border-color:var(--yellow);font-weight:700}
-.opt{display:flex;align-items:center;gap:10px;border-top:1px solid var(--raise);padding-top:14px;margin-top:20px}.opt span{flex:1}.opt button{min-width:64px}
+.opt{display:flex;align-items:center;gap:10px;border-top:1px solid var(--raise);padding-top:14px;margin-top:20px}.opt span{flex:1}.opt button{min-width:64px}.opt label{flex:1;margin:0;font-size:16px;color:var(--chalk)}
+select{font:inherit;color:var(--chalk);background:var(--raise);border:1px solid var(--edge);border-radius:10px;min-height:46px;padding:0 12px}
 .btn{display:block;text-align:center;text-decoration:none;border-radius:10px;padding:12px 16px}
 #text.none{color:var(--dust);font-size:18px}
 #upnext{margin:28px 0 0;padding-top:12px;border-top:1px solid var(--raise);color:var(--dust)}#upnext:empty{display:none}
