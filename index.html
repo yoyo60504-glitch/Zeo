@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>簡報神器</title>
+<meta name="theme-color" content="#14241d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="簡報神器">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <header>
+    <button id="openLib" class="deck"><span id="deckName">講稿</span></button>
+    <button id="openPair" class="conn" aria-live="polite"><span id="conn">未配對</span></button>
+  </header>
+  <div class="meter">
+    <button id="openPages" class="count" aria-label="頁面清單"><b id="page">1</b><span>/ <i id="total">1</i></span></button>
+    <button id="reset" hidden>歸零</button>
+    <button id="timer" class="time" aria-label="計時器，點一下開始或暫停"><b id="clock">15:00</b><span id="clockNote">點一下開始</span></button>
+  </div>
+  <div class="line" aria-hidden="true"><div id="done"></div><div id="tick"></div></div>
+  <section id="scroll" tabindex="0">
+    <h1 id="title"></h1>
+    <div id="text"></div>
+    <div id="empty" hidden>
+      <p>還沒有講稿。</p>
+      <button id="emptyNew" class="solid">貼上講稿</button>
+      <button id="emptyPull">從電腦抓備忘稿</button>
+    </div>
+    <p id="upnext"></p>
+  </section>
+  <footer>
+    <div class="tools">
+      <button id="black">黑畫面</button>
+      <button id="jump">跳頁</button>
+      <button id="smaller" aria-label="字小一點">字小</button>
+      <button id="bigger" aria-label="字大一點">字大</button>
+    </div>
+    <div class="steps"><button id="prev">上一步</button><button id="next" class="solid">下一步</button></div>
+  </footer>
+</main>
+
+<dialog id="lib"><div class="bar"><h2>講稿</h2><button data-close>關閉</button></div>
+  <ul id="decks"></ul>
+  <div class="row"><button id="newDeck" class="solid">新增講稿</button><button id="pull">從電腦抓備忘稿</button></div>
+  <p id="pullMsg" class="note" role="status"></p>
+</dialog>
+
+<dialog id="edit"><form method="dialog" id="editForm">
+  <div class="bar"><h2>編輯講稿</h2><button type="button" data-close>取消</button></div>
+  <div class="two"><label>名稱<input id="eName" maxlength="60" autocomplete="off"></label><label class="min">時間（分）<input id="eMin" type="number" inputmode="numeric" min="1" max="180"></label></div>
+  <label class="grow">講稿<textarea id="eBody" spellcheck="false" placeholder="# 1 封面&#10;各位老師、同學好……&#10;&#10;# 2 研究動機&#10;為什麼會想做這個題目……"></textarea></label>
+  <p class="note">用「# 頁碼 標題」分頁，寫「第 2 頁：標題」也可以。</p>
+  <div class="row"><button class="solid" id="eSave">儲存</button><button type="button" id="eDel" class="danger">刪除</button></div>
+</form></dialog>
+
+<dialog id="pages"><div class="bar"><h2>跳到哪一頁</h2><button data-close>關閉</button></div><ol id="pageList"></ol></dialog>
+
+<dialog id="pair"><div class="bar"><h2>配對電腦</h2><button data-close>關閉</button></div>
+  <p id="pairState" class="note" role="status"></p>
+  <video id="cam" playsinline muted hidden></video>
+  <div class="row"><button id="scan" class="solid">掃描配對</button><button id="unpair" class="danger">解除配對</button></div>
+  <label>或輸入電腦上的 16 碼<input id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX XXXX XXXX XXXX"></label>
+  <div class="row"><button id="codeOk">用這組配對</button></div>
+</dialog>
+<div id="toast" role="status"></div>
+<script src="link.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
