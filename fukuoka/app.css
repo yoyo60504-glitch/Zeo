@@ -76,3 +76,4 @@ dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:720px;max-heig
 .la,.lb,.aa,.ab{transform-box:view-box}.moving .bod{animation:bob .5s infinite}.moving .la{animation:sw .5s infinite alternate}.moving .lb{animation:sw .5s infinite alternate-reverse}.moving .aa{animation:sw .5s infinite alternate-reverse}.moving .ab{animation:sw .5s infinite alternate}
 .la,.lb{transform-origin:20px 36px}.aa,.ab{transform-origin:20px 22px}@keyframes sw{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}@keyframes bob{50%{transform:translateY(-1.5px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.cred{margin:8px 0 0;font-size:12px;color:var(--sub)}.cred a{color:inherit}

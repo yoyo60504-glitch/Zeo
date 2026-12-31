@@ -8,7 +8,7 @@ async function showMap() {
   if (showMap.busy) return; showMap.busy = true; say('地圖載入中…');
   try {
     if (!window.maplibregl) { document.head.append(h('link', { rel: 'stylesheet', href: 'maplibre-gl.css' })); await script('maplibre-gl.js'); }
-    map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty', center: [130.4105, 33.5925], zoom: 15.2, pitch: 58, bearing: -18, maxPitch: 75, attributionControl: { compact: true } });
+    map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty', center: [130.4105, 33.5925], zoom: 15.2, pitch: 58, bearing: -18, maxPitch: 75, attributionControl: false });
   } catch { showMap.busy = false; map = null; return say('這支手機開不了 3D 地圖，請改用「美食景點」裡的導航。'); }
   map.on('load', () => { ready = true; say(''); buildings(); japanese(); drawPins(); if (wantFly) { flyTo(wantFly); wantFly = null; } });
   map.on('error', () => { if (!ready) say(navigator.onLine ? '地圖載入比較慢，請稍等' : '沒有網路，地圖要連線才能看'); });
@@ -18,7 +18,7 @@ async function showMap() {
 function buildings() { // 3D 房子：樣式本身有就調整，沒有就自己加
   const L = map.getStyle().layers; let b = L.find(l => l.type === 'fill-extrusion');
   if (!b && map.getSource('openmaptiles')) { map.addLayer({ id: 'b3d', source: 'openmaptiles', 'source-layer': 'building', type: 'fill-extrusion', minzoom: 14, paint: { 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0] } }); b = { id: 'b3d' }; }
-  if (b) { map.setPaintProperty(b.id, 'fill-extrusion-color', ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 8], 0, '#e9e2d3', 30, '#cfd6e4', 90, '#9fb0cd']); map.setPaintProperty(b.id, 'fill-extrusion-opacity', .88); }
+  if (b) { map.setPaintProperty(b.id, 'fill-extrusion-color', ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 8], 0, '#e9e2d3', 30, '#cfd6e4', 90, '#9fb0cd']); map.setPaintProperty(b.id, 'fill-extrusion-opacity', .62); }
 }
 function japanese() { for (const l of map.getStyle().layers) if (l.type === 'symbol' && l.layout && JSON.stringify(l.layout['text-field'] || '').includes('name')) try { map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:ja'], ['get', 'name']]); } catch {} }
 function drawPins() {
@@ -38,7 +38,7 @@ function place_me(p, spd) {
   const m = prev ? dist(prev, here) : 0; if (m > 1.5) { moved = Date.now(); if (p.head == null) p.head = Math.atan2((here.lng - prev.lng) * Math.cos(here.lat * Math.PI / 180), here.lat - prev.lat) * 180 / Math.PI; }
   if (p.head != null && (m > 1.5 || spd > .5)) heading = p.head;
   me.getElement().classList.toggle('moving', Date.now() - moved < 3500);
-  if (follow) map.easeTo({ center: [p.lng, p.lat], bearing: tilt ? heading : 0, pitch: tilt ? 64 : 0, zoom: Math.max(map.getZoom(), 17.6), offset: [0, 90], duration: 900, easing: t => t });
+  if (follow) map.easeTo({ center: [p.lng, p.lat], bearing: tilt ? heading : 0, pitch: tilt ? 64 : 0, zoom: Math.max(map.getZoom(), 17.2), offset: [0, 90], duration: 900, easing: t => t });
 }
 const drawFollow = () => { $('follow').setAttribute('aria-pressed', follow); $('follow').textContent = follow ? '跟隨中' : '跟著我'; };
 function startWatch() {
@@ -71,7 +71,7 @@ $('demo').onclick = () => {
 const CATS = [['便利商店', '超', '["shop"="convenience"]'], ['餐廳', '食', '["amenity"~"^(restaurant|fast_food)$"]'], ['咖啡', '咖', '["amenity"="cafe"]'], ['藥妝', '藥', '["shop"~"^(chemist|cosmetics)$"]'], ['提款機、銀行', '錢', '["amenity"~"^(atm|bank)$"]'], ['廁所', '廁', '["amenity"="toilets"]'], ['車站', '站', '["railway"~"^(station|subway_entrance)$"]'], ['景點、神社', '景', '["tourism"~"^(attraction|museum|artwork)$"]'], ['', '', '["amenity"="place_of_worship"]']];
 let cat = '便利商店';
 async function scan() {
-  if (!map) return; const c = window.here && dist(here, START) < 60000 ? here : map.getCenter(), at = { lat: c.lat, lng: c.lng }; if (me) me.getElement().classList.add('scanning'); $('scan').disabled = true; $('scan').textContent = '掃描中…';
+  const c = window.here && dist(here, START) < 60000 ? here : map ? map.getCenter() : START, at = { lat: c.lat, lng: c.lng }; if (me) me.getElement().classList.add('scanning'); $('scan').disabled = true; $('scan').textContent = '掃描中…';
   const q = `[out:json][timeout:20];(${CATS.map(x => `nwr${x[2]}(around:450,${at.lat.toFixed(5)},${at.lng.toFixed(5)});`).join('')});out center 260;`; let j = null;
   for (const u of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter']) { try { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 14000); const r = await fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal }); clearTimeout(t); if (r.ok) { j = await r.json(); break; } } catch {} }
   if (me) me.getElement().classList.remove('scanning'); $('scan').disabled = false; $('scan').textContent = '再掃一次';
