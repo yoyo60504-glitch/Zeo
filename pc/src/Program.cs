@@ -41,15 +41,12 @@ namespace Podium
             if (!Secure.ValidCode(s.code)) { s.code = Secure.NewCode(); s.Save(alt); }
             return s;
         }
-        // 擋掉常見的貼錯：GitHub 的管理頁、登入頁等不是手機網頁
+        // 手機網頁放在 GitHub Pages；其他網址（例如簡報的雲端連結）都不是
         public static bool GoodUrl(string u)
         {
             Uri x;
             if (!Uri.TryCreate(u, UriKind.Absolute, out x) || x.Scheme != "https") return false;
-            string h = x.Host.ToLowerInvariant();
-            foreach (string bad in new[] { "github.com", "google.com", "claude.ai", "microsoft.com", "live.com" })
-                if (h == bad || h.EndsWith("." + bad)) return false;
-            return true;
+            return x.Host.EndsWith(".github.io", StringComparison.OrdinalIgnoreCase);
         }
         void Save(string alt)
         {
@@ -87,7 +84,6 @@ namespace Podium
         readonly PictureBox qr = new PictureBox();
         readonly Label codeLabel = new Label(), hint = new Label();
         readonly Label[] rows = { new Label(), new Label(), new Label() };
-        readonly TextBox url = new TextBox();
 
         public MainForm(bool demo)
         {
@@ -95,7 +91,7 @@ namespace Podium
             Text = "簡報神器" + (demo ? "（示範模式）" : "");
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(400, 628);
+            ClientSize = new Size(400, 566);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -118,16 +114,13 @@ namespace Podium
             string[] names = { "PowerPoint", "手機", "網路中繼" };
             for (int i = 0; i < 3; i++)
             {
-                L(names[i], 28, 412 + i * 30, 100, 26, 10f, false).ForeColor = Soft;
-                Setup(rows[i], "", 130, 412 + i * 30, 250, 26, 10f, true);
+                L(names[i], 24, 412 + i * 30, 110, 26, 10f, false).ForeColor = Soft;
+                Setup(rows[i], "", 136, 412 + i * 30, 246, 26, 10f, true);
                 rows[i].AutoEllipsis = true;
             }
 
-            L("手機網頁的網址（已內建，不用改）", 28, 510, 344, 22, 9f, false).ForeColor = Soft;
-            url.SetBounds(28, 534, 262, 27); url.Text = cfg.phoneUrl; Controls.Add(url);
-            Button save = B("儲存", 298, 532, 74); save.Click += delegate { SaveUrl(); };
-            Button renew = B("換一組配對碼", 28, 578, 140); renew.Click += delegate { Renew(); };
-            Button copy = B("複製配對碼", 178, 578, 120);
+            Button renew = B("換一組配對碼", 28, 516, 140); renew.Click += delegate { Renew(); };
+            Button copy = B("複製配對碼", 178, 516, 120);
             copy.Click += delegate { try { Clipboard.SetText(cfg.code); } catch { } };
 
             Connect();
@@ -148,20 +141,6 @@ namespace Podium
             Button b = new Button(); b.Text = t; b.SetBounds(x, y, w, 31);
             b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderColor = Soft; b.BackColor = Color.White;
             Controls.Add(b); return b;
-        }
-
-        void SaveUrl()
-        {
-            string u = url.Text.Trim();
-            int h = u.IndexOf('#'); if (h >= 0) u = u.Substring(0, h);
-            if (u.Length == 0) u = Settings.DefaultUrl;
-            if (!Settings.GoodUrl(u))
-            { MessageBox.Show(this, "這不是手機網頁的網址，應該像這樣：\n" + Settings.DefaultUrl, Text); return; }
-            string old = cfg.phoneUrl;
-            cfg.phoneUrl = u;
-            try { Qr.Encode(u + "#k=" + cfg.code); }
-            catch (ArgumentException e) { cfg.phoneUrl = old; MessageBox.Show(this, e.Message, Text); return; }
-            url.Text = u; cfg.Save(); DrawQr();
         }
 
         void Renew()
@@ -194,10 +173,8 @@ namespace Podium
         {
             string c = cfg.code;
             codeLabel.Text = c.Substring(0, 4) + " " + c.Substring(4, 4) + " " + c.Substring(8, 4) + " " + c.Substring(12);
-            bool has = cfg.phoneUrl.Length > 0;
-            hint.Text = has ? "用手機相機掃描，或在手機的簡報神器裡按「掃描配對」" : "還沒填手機網頁的網址。先在下面填好，\n掃描後才會直接打開。";
-            hint.ForeColor = has ? Soft : Warn;
-            bool[,] m = Qr.Encode(has ? cfg.phoneUrl + "#k=" + c : "PODIUM:" + c);
+            hint.Text = "在手機的簡報神器按「未配對」，再掃描這裡";
+            bool[,] m = Qr.Encode(cfg.phoneUrl + "#k=" + c);
             int n = m.GetLength(0), px = 8, q = 4;
             Bitmap bmp = new Bitmap((n + 2 * q) * px, (n + 2 * q) * px);
             using (Graphics g = Graphics.FromImage(bmp))
