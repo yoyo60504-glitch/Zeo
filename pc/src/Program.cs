@@ -19,7 +19,8 @@ namespace Podium
     public class Settings
     {
         public string code = "";
-        public string phoneUrl = "";
+        public const string DefaultUrl = "https://yoyo60504-glitch.github.io/Zeo/";
+        public string phoneUrl = DefaultUrl;
         public string[] brokers = { "wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt" };
 
         static string path;
@@ -35,10 +36,20 @@ namespace Podium
                 catch { }
             }
             if (s == null) s = new Settings();
-            if (s.phoneUrl == null) s.phoneUrl = "";
+            if (!GoodUrl(s.phoneUrl)) s.phoneUrl = DefaultUrl; // 沒填或貼錯，就用內建網址
             if (s.brokers == null || s.brokers.Length == 0) s.brokers = new Settings().brokers;
             if (!Secure.ValidCode(s.code)) { s.code = Secure.NewCode(); s.Save(alt); }
             return s;
+        }
+        // 擋掉常見的貼錯：GitHub 的管理頁、登入頁等不是手機網頁
+        public static bool GoodUrl(string u)
+        {
+            Uri x;
+            if (!Uri.TryCreate(u, UriKind.Absolute, out x) || x.Scheme != "https") return false;
+            string h = x.Host.ToLowerInvariant();
+            foreach (string bad in new[] { "github.com", "google.com", "claude.ai", "microsoft.com", "live.com" })
+                if (h == bad || h.EndsWith("." + bad)) return false;
+            return true;
         }
         void Save(string alt)
         {
@@ -112,7 +123,7 @@ namespace Podium
                 rows[i].AutoEllipsis = true;
             }
 
-            L("手機網頁的網址（貼上後按儲存）", 28, 510, 344, 22, 9f, false).ForeColor = Soft;
+            L("手機網頁的網址（已內建，不用改）", 28, 510, 344, 22, 9f, false).ForeColor = Soft;
             url.SetBounds(28, 534, 262, 27); url.Text = cfg.phoneUrl; Controls.Add(url);
             Button save = B("儲存", 298, 532, 74); save.Click += delegate { SaveUrl(); };
             Button renew = B("換一組配對碼", 28, 578, 140); renew.Click += delegate { Renew(); };
@@ -143,8 +154,9 @@ namespace Podium
         {
             string u = url.Text.Trim();
             int h = u.IndexOf('#'); if (h >= 0) u = u.Substring(0, h);
-            if (u.Length > 0 && !u.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-            { MessageBox.Show(this, "網址要以 https:// 開頭，手機才能使用離線和相機功能。", Text); return; }
+            if (u.Length == 0) u = Settings.DefaultUrl;
+            if (!Settings.GoodUrl(u))
+            { MessageBox.Show(this, "這不是手機網頁的網址，應該像這樣：\n" + Settings.DefaultUrl, Text); return; }
             string old = cfg.phoneUrl;
             cfg.phoneUrl = u;
             try { Qr.Encode(u + "#k=" + cfg.code); }

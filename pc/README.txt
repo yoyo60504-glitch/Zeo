@@ -17,7 +17,7 @@
 
 
 二、配對
-  1. 電腦打開 PPTRemote.exe，把上面的網址貼到下方欄位，按儲存。
+  1. 電腦打開 PPTRemote.exe，手機網址已經內建，不用貼。
   2. 手機先用瀏覽器打開網址，加到主畫面：
        iPhone  Safari > 分享 > 加入主畫面
        Android Chrome > 選單 > 新增至主畫面
