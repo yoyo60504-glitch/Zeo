@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>簡報神器：示範與下載</title>
+<meta name="description" content="用手機翻 PowerPoint、看講稿，講到哪布幕就指到哪。">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--paper:#eef0e6;--ink:#1a2b24;--board:#1f382e;--soft:#4f6359;--line:#c8d0c2;--yellow:#ffd028;--red:#e23e26}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.7 -apple-system,"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:0 24px}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.2;margin:40px 0 8px}
+h2{font-size:26px;margin:56px 0 12px}
+.lead{font-size:20px;max-width:34em;margin:0 0 24px}
+a{color:inherit}
+.btns{display:flex;flex-wrap:wrap;gap:12px}
+.b{font:inherit;font-weight:700;min-height:50px;padding:10px 20px;border-radius:10px;border:1.5px solid var(--board);background:transparent;color:var(--ink);text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
+.b.on{background:var(--board);color:#fff}
+.b:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+video{width:100%;display:block;border-radius:12px;background:#000;aspect-ratio:16/9}
+.note{color:var(--soft);font-size:15px}
+#stage{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:32px;align-items:center}
+.screen{position:relative;aspect-ratio:16/9;background:#0b120f;border-radius:6px;overflow:hidden;container-type:inline-size}
+.slide{position:absolute;inset:0;background:#fffdf7;color:#23211c;transition:transform .35s;transform-origin:50% 42%}
+.idle .slide{transform:scale(.8)}
+.slide h3{position:absolute;left:13%;top:11%;width:80%;margin:0;font-size:5.2cqw;line-height:1.3}
+.slide p{position:absolute;left:13%;margin:0;font-size:3.7cqw;line-height:1.4;white-space:nowrap}
+.slide.cover h3{top:36%;font-size:6.6cqw}.slide.cover p{font-size:3.2cqw;color:#6b675c}
+.slide::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2.4%;background:#b5502f}
+.state{position:absolute;left:0;right:0;bottom:2.4%;text-align:center;color:#dfe6da;font-size:2cqw}
+#pen{position:absolute;background:var(--yellow);opacity:.4;display:none}
+#arrow{position:absolute;width:7%;aspect-ratio:5/4;display:none;transition:left .3s cubic-bezier(.2,.8,.3,1),top .3s cubic-bezier(.2,.8,.3,1)}
+#dark{position:absolute;inset:0;background:#000;display:none}
+.phone{position:relative;width:330px;height:680px;border-radius:38px;background:#0b120f;padding:12px;overflow:hidden;margin:auto}
+.phone .in{width:306px;height:656px;border-radius:28px;overflow:hidden;position:relative}
+iframe{border:0;width:390px;height:836px;transform:scale(.7846);transform-origin:0 0;display:block}
+#tap{position:absolute;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid #fff;opacity:0;pointer-events:none}
+#tap.go{animation:tap .6s ease-out}
+@keyframes tap{0%{opacity:0;transform:scale(1.5)}35%{opacity:1;transform:scale(.85)}100%{opacity:0;transform:scale(1.15)}}
+#cap small{display:block;color:var(--soft)}
+#cap{min-height:3.4em;margin:16px 0 0;font-size:18px}
+ol{padding-left:1.4em}li{margin:6px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:40px}.two h3{margin:0 0 4px;font-size:20px}
+footer{margin:56px 0 40px;border-top:1px solid var(--line);padding-top:16px}
+@media(max-width:860px){#stage,.two{grid-template-columns:1fr}}
+/* 錄影用版面 */
+.film body>.wrap{max-width:none;padding:0}.film .web{display:none}
+.film #stage{position:fixed;inset:0;grid-template-columns:1300px 1fr;gap:0;padding:0 0 0 70px;align-items:start}
+.film .left{padding-top:70px}.film .left::after{content:'示範畫面：電腦與投影布幕為模擬，使用示範簡報與模擬語音';position:fixed;left:70px;bottom:36px;font-size:22px;color:var(--soft)}.film .phone{transform:scale(1.42);transform-origin:50% 0;margin-top:57px}
+.film #cap{font-size:42px;font-weight:700;line-height:1.45;margin-top:34px;min-height:0}
+.film #cap small{display:block;font-size:28px;font-weight:400;color:var(--soft);margin-top:6px}
+.card{position:fixed;inset:0;background:var(--board);color:#eef0e6;display:none;z-index:9;padding:0 150px;flex-direction:column;justify-content:center;transition:opacity .4s}
+.card b{font-size:136px;line-height:1.2}.card span{font-size:48px;margin-top:20px}.card i{font-style:normal;font-size:30px;color:#b4c6bb;margin-top:60px;line-height:1.7}
+#win{position:absolute;inset:0;display:none;background:#33483e}#win img{height:92%;position:absolute;left:50%;top:4%;transform:translateX(-50%);border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="web">
+    <h1>簡報神器</h1>
+    <p class="lead">報告時用手機翻 PowerPoint，手機同時顯示那一頁的講稿。開口講話，布幕上的箭頭就會指著正在講的那一段。</p>
+    <div class="btns"><a class="b on" href="pc/PPTRemote.exe" download>下載 Windows 電腦程式</a><a class="b" href="./">打開手機版</a><a class="b" href="https://github.com/yoyo60504-glitch/Zeo">看原始碼</a></div>
+    <h2>操作影片</h2>
+    <video controls playsinline preload="metadata" poster="demo-poster.jpg" src="demo.mp4"></video>
+    <p class="note">影片用真正的手機介面錄製；電腦與投影布幕是模擬畫面，使用示範簡報和模擬語音。沒有聲音，請看字幕。</p>
+    <h2>直接在這裡試用</h2>
+    <p>下面的手機可以真的操作：按「開始放映」，再按「下一步」。按「語音標記」並允許麥克風，就能唸講稿看箭頭移動，建議用 Chrome 或 Safari。</p>
+  </div>
+  <div id="stage">
+    <div class="left">
+      <div class="screen idle" id="screen">
+        <div class="slide" id="slide"></div>
+        <div class="state" id="state">PowerPoint 已開啟「外場新人訓練.pptx」，還沒放映</div>
+        <div id="dark"></div>
+        <div id="win"><img src="" alt=""></div>
+      </div>
+      <div id="cap" aria-live="polite"></div>
+      <div class="web btns"><button class="b on" id="auto">播放自動示範</button><button class="b" id="again">重新開始</button></div>
+    </div>
+    <div class="phone"><div class="in"><iframe id="ph" title="簡報神器手機畫面" src="index.html?demo" allow="microphone"></iframe></div><div id="tap"></div></div>
+  </div>
+  <div class="web">
+    <h2>安裝方式</h2>
+    <div class="two">
+      <div><h3>電腦（Windows）</h3><ol><li>下載並打開 PPTRemote.exe。</li><li>Windows 若跳出警告，按「其他資訊」再按「仍要執行」。因為程式沒有購買數位簽章。</li><li>用桌面版 PowerPoint 打開簡報。</li></ol></div>
+      <div><h3>手機</h3><ol><li>用 Safari 或 Chrome 打開手機版。</li><li>從分享或選單加到主畫面，之後就像 App 一樣打開，不必經過商店。</li><li>按右上角「未配對」，掃描電腦上的 QR 碼。</li></ol></div>
+    </div>
+    <footer class="note">試用區的電腦端是網頁模擬，用來示範操作流程。正式使用時由電腦程式控制 PowerPoint。</footer>
+  </div>
+</div>
+<div class="card" id="card"></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), FILM = new URLSearchParams(location.search).has('film'), sleep = ms => new Promise(r => setTimeout(r, ms));
+const S = [
+  { h: '外場新人訓練', p: ['第一次上工就上手'], cover: 1, n: '大家好，歡迎加入我們的外場團隊。\n今天會用十分鐘，帶大家走一次基本的服務流程。' },
+  { h: '今天會學到的三件事', p: ['迎賓與帶位', '點餐時的確認重點', '遇到過敏客人的處理'], n: '今天會學到三件事。\n第一是迎賓與帶位，第二是點餐時的確認重點，最後是遇到過敏客人要怎麼處理。' },
+  { h: '點餐時要確認什麼', p: ['先問用餐人數與忌口', '把餐點完整複誦一次', '告知客人預估出餐時間'], n: '點餐的時候，先問用餐人數與忌口。\n客人點完之後，記得把餐點完整複誦一次，避免送錯。\n最後要告知客人預估的出餐時間。' },
+  { h: '遇到過敏客人怎麼做', p: ['問清楚是哪一種食材過敏', '通知廚房並在點單上註記', '送餐時再跟客人確認一次'], n: '如果客人說會過敏，要先問清楚是哪一種食材過敏。\n接著馬上通知廚房，並在點單上註記。\n送餐時，再跟客人確認一次。' },
+  { h: '重點回顧', p: ['問清楚、複誦、再確認', '不確定就找領班'], n: '最後幫大家回顧，記得問清楚、複誦、再確認。\n不確定的時候，不要自己猜，直接找領班。' }];
+let st, spots = [], cur = null, wired = !FILM, session = 1;
+const ph = () => $('ph').contentWindow, send = m => ph().postMessage({ podium: m }, location.origin);
+function reset() { st = { t: 'st', s: 'demo' + session++, v: 3, app: true, file: true, run: false, i: 0, total: S.length, black: false, done: false, name: '外場新人訓練.pptx' }; show(); }
+function push() { if (wired) send({ ...st }); }
+function show() {
+  const k = Math.max(1, st.i) - 1, d = S[k], el = $('slide'); el.className = 'slide' + (d.cover ? ' cover' : '');
+  el.replaceChildren(); const h = document.createElement('h3'); h.textContent = d.h; el.append(h); spots = [{ el: h, text: d.h, title: true }];
+  d.p.forEach((t, i) => { const p = document.createElement('p'); p.textContent = t; p.style.top = (d.cover ? 56 : 36 + i * 17) + '%'; el.append(p); spots.push({ el: p, text: t }); });
+  const pen = document.createElement('div'); pen.id = 'pen'; const a = document.createElement('div'); a.id = 'arrow';
+  a.innerHTML = '<svg viewBox="0 0 100 80" width="100%"><path d="M4 26H52V5L96 40 52 75V54H4Z" fill="#e23e26" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg>'; el.append(pen, a);
+  cur = null; $('screen').classList.toggle('idle', !st.run); $('dark').style.display = st.black || st.done ? 'block' : 'none';
+  $('state').style.display = st.run ? 'none' : ''; 
+}
+// 和電腦程式 Marker.cs 相同的比對方式
+const norm = s => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), pairs = s => { s = norm(s); const o = new Set(); for (let i = 0; i + 1 < s.length; i++) o.add(s.slice(i, i + 2)); return o; };
+function match(q, h) {
+  const H = pairs(norm(h).slice(-24)), Q = pairs(q), sets = spots.map(s => pairs(s.text)), df = {};
+  sets.forEach(p => p.forEach(g => df[g] = (df[g] || 0) + 1));
+  let best = null, top = 0, now = 0;
+  spots.forEach((s, i) => {
+    let hit = 0, all = 0, n = 0; sets[i].forEach(g => { const w = 1 / df[g]; all += w; if (H.has(g)) { hit += w; n++; } else if (Q.has(g)) { hit += w * .7; n++; } });
+    if (!n || (n < 2 && sets[i].size > 1)) return;
+    const sc = hit / Math.sqrt(all + 1) * (s.title ? .7 : 1); if (sc < (sets[i].size <= 3 ? .45 : .75)) return;
+    if (s === cur) now = sc; if (sc > top) { top = sc; best = s; }
+  });
+  return cur && now >= top * .85 ? cur : best;
+}
+function mark(m) {
+  const pen = $('pen'), a = $('arrow'); if (m.off) { cur = null; pen.style.display = a.style.display = 'none'; return; }
+  if (m.p !== st.i || st.black) return; const s = match(m.q || '', m.h || ''); if (!s) return; cur = s;
+  const e = s.el, r = document.createRange(); r.selectNodeContents(e); const b = $('slide').getBoundingClientRect(), t = r.getBoundingClientRect(), pc = (v, w) => v / w * 100 + '%', pad = b.width * .006;
+  Object.assign(pen.style, { left: pc(t.left - b.left - pad, b.width), top: pc(t.top - b.top - pad / 2, b.height), width: pc(t.width + 2 * pad, b.width), height: pc(t.height + pad, b.height), display: m.m === 'arrow' ? 'none' : 'block' });
+  const aw = b.width * .07, ah = aw * .8;
+  Object.assign(a.style, { left: pc(t.left - b.left - aw - b.width * .015, b.width), top: pc(t.top - b.top + t.height / 2 - ah / 2, b.height), display: m.m === 'pen' ? 'none' : 'block' });
+}
+addEventListener('message', e => {
+  const m = e.data && e.data.podium; if (e.origin !== location.origin || e.source !== ph() || !m) return;
+  if (m.t === 'hi') return push(); if (m.t !== 'cmd') return;
+  const a = m.a; if (a === 'mark') return mark(m);
+  if (a === 'notes') { S.forEach((d, i) => setTimeout(() => send({ t: 'note', r: m.r, i: i + 1, total: S.length, title: d.h, text: d.n }), 80 * i)); return; }
+  if (a === 'start') { st.run = true; st.i = 1; st.done = false; } else if (!st.run) return;
+  else if (a === 'black') st.black = !st.black;
+  else if (a === 'goto') { st.i = m.p; st.done = st.black = false; }
+  else if (st.black) st.black = false;
+  else if (a === 'next') { if (st.i < S.length) st.i++; else st.done = true; }
+  else if (a === 'prev') { if (st.done) st.done = false; else if (st.i > 1) st.i--; }
+  show(); push();
+});
+reset();
+
+/* ---------- 自動示範 ---------- */
+let run = 0;
+const cap = (t, s) => { $('cap').textContent = t; if (s) { const e = document.createElement('small'); e.textContent = s; $('cap').append(e); } };
+const at = q => typeof q === 'string' ? ph().document.querySelector(q) : q;
+async function tap(q, hold = 260) {
+  const e = at(q), r = e.getBoundingClientRect(), k = 306 / 390, t = $('tap'); t.style.left = 12 + (r.left + r.width / 2) * k + 'px'; t.style.top = 12 + (r.top + r.height / 2) * k + 'px';
+  t.classList.remove('go'); void t.offsetWidth; t.classList.add('go'); await sleep(hold); e.click();
+}
+async function speak(id, text, rate = 6.5) { let s = ''; for (const c of text) { if (id !== run) throw 0; s += c; send({ t: 'say', text: s }); await sleep((/[，。、\n]/.test(c) ? 380 : 1000 / rate)); } await sleep(700); }
+async function tour(id) {
+  const go = async ms => { await sleep(ms); if (id !== run) throw 0; };
+  cap('手機連上後，自動載入簡報的備忘稿', '不用另外匯入，也不用自己分頁'); await go(4000);
+  cap('按「開始放映」，布幕就開始放映'); await go(900); await tap('#next'); await go(1500); await tap('#timer'); await go(1600);
+  cap('按「下一步」，布幕換頁，手機同時換講稿', '在電腦上翻頁，手機也會跟著換'); await go(900); await tap('#next'); await go(2600); await tap('#next'); await go(1700);
+  cap('打開「語音標記」，講到哪，箭頭就指到哪', '手機標出講稿的句子，布幕標出投影片的重點'); await go(700); send({ t: 'say', text: '' }); await go(900);
+  await speak(id, S[2].n); await go(600);
+  await tap('#next'); cap('換頁之後，標記會從新的一頁重新開始', '翻頁還是由報告者自己按'); await go(1200); await speak(id, S[3].n); send({ t: 'hush' }); await go(500);
+  cap('要回答問題時，可以直接跳到任何一頁'); await tap('#jump'); await go(1700); await tap('#pageList li:nth-child(2) button'); await go(2000);
+  cap('按「黑畫面」，讓大家先看著報告者'); await tap('#black'); await go(2200); await tap('#next'); await go(1400);
+  cap('就算網路斷了，手機裡的講稿照樣能看', '連回來後，會自動對到目前的頁面'); send({ t: 'lost' }); await go(1800); await tap('#next'); await go(1500); await tap('#next'); await go(1800);
+  if (!FILM) { push(); cap('示範結束，換你試試看。'); }
+}
+async function restart() { run++; reset(); wired = true; cap(''); await new Promise(r => { $('ph').onload = r; ph().location.reload(); }); await sleep(300); return run; }
+$('auto').onclick = async () => { const id = await restart(); $('stage').scrollIntoView({ behavior: 'smooth', block: 'center' }); tour(id).catch(() => {}); };
+$('again').onclick = restart;
+async function card(html, ms) { const c = $('card'); c.replaceChildren(...html.map(([tag, t]) => { const e = document.createElement(tag); e.textContent = t; if (tag === 'i') e.style.whiteSpace = 'pre-line'; return e; })); c.style.display = 'flex'; c.style.opacity = 1; await sleep(ms); }
+if (FILM) {
+  document.documentElement.classList.add('film');
+  window.film = async () => {
+    await card([['b', '簡報神器'], ['span', '用手機翻簡報、看講稿，講到哪就指到哪'], ['i', '操作示範：電腦與投影布幕為模擬畫面，使用示範簡報與模擬語音']], 4200);
+    $('win').style.display = 'block'; $('win').firstChild.src = window.winImg; cap('電腦打開簡報神器，手機掃描 QR 碼配對', '第一次配對後就會記住'); $('card').style.opacity = 0; await sleep(500); $('card').style.display = 'none';
+    await sleep(1500); await tap('#openPair'); await sleep(1500); await tap('#codeIn', 200).catch(() => {}); await sleep(1300);
+    wired = true; push(); await sleep(400); $('win').style.display = 'none';
+    await tour(run);
+    await card([['b', '現在就能試用'], ['span', 'yoyo60504-glitch.github.io/Zeo/demo.html'], ['i', '電腦：Windows 桌面版 PowerPoint\n手機：Safari 或 Chrome，加到主畫面就能像 App 一樣打開']], 5000);
+    window.done = true;
+  };
+}
+</script>
+</body>
+</html>

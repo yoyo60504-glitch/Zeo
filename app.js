@@ -1,6 +1,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const KEY = 'podium.v1';
+// 試用頁（demo.html）會把這個畫面嵌進去，電腦端由試用頁模擬；資料和正式版分開存
+const DEMO = parent !== window && new URLSearchParams(location.search).has('demo');
+const KEY = DEMO ? 'podium.demo' : 'podium.v1';
+if (DEMO) try { localStorage.removeItem(KEY); } catch {}
 const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 
@@ -138,15 +141,35 @@ function step(dir) {
 }
 function go(n) { const s = st(); if (s && s.run) send('goto', { p: n }); else { page = n; draw(); } }
 
+function gotState(fresh) {
+  if (fresh && link && link.state && link.state.run) page = link.state.i || page;
+  if (fresh) autoSync();
+  draw();
+}
+class DemoLink {
+  constructor(onState, onNote) {
+    this.state = null; this.network = true;
+    this.hear = e => {
+      const m = e.data && e.data.podium; if (e.origin !== location.origin || e.source !== parent || !m) return;
+      if (m.t === 'st') { db.code = 'demo'; this.network = true; this.state = m; onState(true); if ($('pair').open) $('pair').close(); }
+      if (m.t === 'note') onNote(m);
+      if (m.t === 'lost') { this.network = false; this.state = null; draw(); }
+      if (m.t === 'say') { ear.on = true; drawVoice(); ear.onText(norm(m.text).slice(-40)); }
+      if (m.t === 'hush') { ear.on = false; drawVoice(); }
+    };
+    addEventListener('message', this.hear); this.post({ t: 'hi' });
+  }
+  get pc() { return !!this.state; }
+  post(m) { parent.postMessage({ podium: m }, location.origin); }
+  cmd(a, x) { this.post({ t: 'cmd', a, ...x }); return Promise.resolve(true); }
+  wake() {} stop() { removeEventListener('message', this.hear); }
+}
 function connect() {
   if (link) link.stop();
   link = null;
+  if (DEMO) { link = new DemoLink(gotState, gotNote); return draw(); }
   let list = BROKERS; try { list = JSON.parse(localStorage.getItem('podium.brokers')) || BROKERS; } catch {}
-  if (db.code) link = new PcLink(db.code, db.client, list, fresh => {
-    if (fresh && link && link.state.run) page = link.state.i || page;
-    if (fresh) autoSync();
-    draw();
-  }, gotNote);
+  if (db.code) link = new PcLink(db.code, db.client, list, gotState, gotNote);
   draw();
 }
 function pairWith(raw) {
@@ -305,7 +328,7 @@ addEventListener('hashchange', fromHash);
 
 size(0); loadDeck(); if (!fromHash()) connect();
 setInterval(drawTime, 500);
-if ('serviceWorker' in navigator) {
+if (!DEMO && 'serviceWorker' in navigator) {
   const had = navigator.serviceWorker.controller; // 有新版就自動換上；放映中或編輯中不打斷
   navigator.serviceWorker.addEventListener('controllerchange', () => { const s = st(); if (had && !(s && s.run) && !document.querySelector('dialog[open]')) location.reload(); });
   navigator.serviceWorker.register('sw.js').catch(() => {});
